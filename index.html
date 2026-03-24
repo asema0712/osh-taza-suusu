@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ош: Таза суу картасы</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', sans-serif;
+            scroll-behavior: smooth;
+            background-color: #f5f5f5;
+        }
+
+        /* Башкы бет (Hero Section) сакталды */
+        .hero {
+            height: 60vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 0 20px;
+            background: white;
+        }
+
+        .hero h1 {
+            color: #0056b3;
+            font-size: 2.2rem;
+            margin-bottom: 15px;
+        }
+
+        .quote-box {
+            max-width: 700px;
+            padding: 20px;
+            border-top: 2px solid #0056b3;
+            border-bottom: 2px solid #0056b3;
+        }
+
+        .quote-text {
+            color: #333;
+            font-size: 1.2rem;
+            font-style: italic;
+        }
+
+        /* Карта бөлүмү */
+        .map-section {
+            padding: 20px 10px;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        #map { 
+            height: 600px; 
+            width: 100%; 
+            border: 2px solid #0056b3;
+            border-radius: 12px;
+        }
+
+        footer {
+            padding: 20px;
+            text-align: center;
+            color: #666;
+        }
+
+        /* Маршрут терезесинин стили */
+        .leaflet-routing-container {
+            background-color: white;
+            padding: 10px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<section class="hero">
+    <h1>Ош шаарынын таза суу булактары</h1>
+    <div class="quote-box">
+        <p class="quote-text">"Ар бир тамчы таза суу — ден соолукка кадам."</p>
+        <span style="color: #0056b3; font-weight: bold;">Ош шаары, 2024</span>
+    </div>
+</section>
+
+<div class="map-section">
+    <h2 style="text-align: center; color: #0056b3;">Таза суу түйүндөрүнүн картасы</h2>
+    <div id="map"></div>
+</div>
+
+<footer>
+    <p> &copy; Ош шаары</p>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    // Картаны инициализациялоо
+    var map = L.map('map').setView([40.528, 72.800], 13);
+    var userLocation = null;
+    var routingControl = null;
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    // Сиздин геолокацияңыз үчүн кызыл маркер стили
+    var userIcon = L.circleMarker([0,0], {
+        radius: 10,
+        fillColor: "#ff0000",
+        color: "#fff",
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 0.8
+    });
+
+    // Геолокацияны издөө (автоматтык)
+    map.locate({setView: false, watch: true, enableHighAccuracy: true});
+
+    map.on('locationfound', function(e) {
+        userLocation = e.latlng;
+        userIcon.setLatLng(e.latlng).addTo(map).bindPopup("Сиз ушул жердесиз").openPopup();
+    });
+
+    map.on('locationerror', function(e) {
+        console.log("Геолокация катасы: " + e.message);
+    });
+
+    // Суу булактарынын даректери
+    var points = [
+        { name: "Амир-Тимур 9А", lat: 40.513029, lng: 72.790997 },
+        { name: "Масалиева 55", lat: 40.530571, lng: 72.806073 },
+        { name: "Кулатов 19", lat: 40.516681, lng: 72.764069 },
+        { name: "Айтиев / К. Датка", lat: 40.525520, lng: 72.825550 },
+        { name: "Кулатов 14", lat: 40.521046, lng: 72.758314 },
+        { name: "Кулатов 27", lat: 40.517661, lng: 72.760728 },
+        { name: "Исанов 81", lat: 40.528520, lng: 72.795510 },
+        { name: "Шакирова 51", lat: 40.515149, lng: 72.815358 },
+        { name: "Курманжан Датка 283", lat: 40.535162, lng: 72.792584 }
+    ];
+
+    // Маркерлерди картага коюу
+    points.forEach(function(p) {
+        L.marker([p.lat, p.lng]).addTo(map)
+            .bindPopup("<b>" + p.name + "</b><br><button onclick='createRoute("+p.lat+","+p.lng+")' style='margin-top:8px; background:#0056b3; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;'>Маршрут түзүү</button>");
+    });
+
+    // Маршрут сызуу функциясы
+    function createRoute(destLat, destLng) {
+        if (!userLocation) {
+            alert("Геолокацияңыз аныкталган жок. Сураныч, браузерден жайгашкан жерди колдонууга уруксат бериңиз!");
+            return;
+        }
+
+        if (routingControl) {
+            map.removeControl(routingControl);
+        }
+
+        routingControl = L.Routing.control({
+            waypoints: [
+                L.latLng(userLocation.lat, userLocation.lng),
+                L.latLng(destLat, destLng)
+            ],
+            lineOptions: {
+                styles: [{color: '#0056b3', opacity: 0.7, weight: 6}]
+            },
+            router: L.Routing.osrmv1({
+                serviceUrl: 'https://router.project-osrm.org/route/v1'
+            }),
+            show: true,
+            addWaypoints: false
+        }).addTo(map);
+    }
+</script>
+
+</body>
+</html>
